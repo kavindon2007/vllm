@@ -126,6 +126,21 @@ class TestConvertWeightPackedScaleZp:
             f"blocked_s={list(blocked_s.shape)}, blocked_zp={list(blocked_zp.shape)}"
         )
 
+    @pytest.mark.parametrize("experts", [(), (2,)])
+    def test_packing_rejects_zero_groups(self, experts):
+        """group_size is K // G, so scales with no group rows divides by zero."""
+        qweight = torch.zeros((*experts, 128, 16), dtype=torch.int32)
+        qzeros = torch.zeros((*experts, 0, 16), dtype=torch.int32)
+        scales = torch.zeros((*experts, 0, 128), dtype=torch.bfloat16)
+
+        with pytest.raises(RuntimeError, match="at least one quantization group"):
+            convert_weight_packed_scale_zp(
+                qweight,
+                qzeros,
+                scales,
+                CPUQuantAlgo.AWQ,
+            )
+
 
 class TestInt4ScaledMmCpu:
     """Tests for int4_scaled_mm_cpu GEMM kernel."""

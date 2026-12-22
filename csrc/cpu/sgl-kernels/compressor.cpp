@@ -584,6 +584,10 @@ void save_partial_states_cpu(
   const int64_t compress_ratio = ape.size(0);
   const int64_t block_size = state_cache.size(1);
 
+  TORCH_CHECK(compress_ratio > 0,
+              "save_partial_states_cpu: ape must have at least one row, since "
+              "its row count is the compress_ratio used as a modulus");
+
   TORCH_CHECK(
       kv.stride(1) == 1 && score.stride(1) == 1 && ape.is_contiguous() && positions.is_contiguous() &&
           slot_mapping.is_contiguous(),
@@ -619,6 +623,9 @@ void compress_norm_rope_store_cpu(
     at::Tensor& kv_cache_2d,
     int64_t kv_cache_block_size,
     int64_t compress_ratio) {
+  TORCH_CHECK(compress_ratio > 0,
+              "compress_norm_rope_store_cpu: compress_ratio must be positive, got ",
+              compress_ratio);
   TORCH_CHECK(state_cache.dim() == 3 && state_cache.scalar_type() == at::kFloat,
               "compress_norm_rope_store_cpu: state_cache must be a 3D fp32 tensor");
   TORCH_CHECK(state_cache.stride(2) == 1 && state_cache.stride(1) == state_cache.size(2),
@@ -689,6 +696,9 @@ void compress_norm_rope_store_indexer_cpu(
     at::Tensor& kv_cache_2d,
     int64_t kv_cache_block_size,
     int64_t compress_ratio) {
+  TORCH_CHECK(compress_ratio > 0,
+              "compress_norm_rope_store_indexer_cpu: compress_ratio must be positive, got ",
+              compress_ratio);
   TORCH_CHECK(state_cache.dim() == 3 && state_cache.scalar_type() == at::kFloat,
               "compress_norm_rope_store_indexer_cpu: state_cache must be a 3D fp32 tensor");
   TORCH_CHECK(state_cache.stride(2) == 1 && state_cache.stride(1) == state_cache.size(2),

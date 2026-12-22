@@ -442,6 +442,8 @@ void static_scaled_int8_quant(
   TORCH_CHECK(out.is_contiguous());
   TORCH_CHECK_EQ(input.dim(), 2);
   TORCH_CHECK_EQ(input.stride(1), 1);
+  TORCH_CHECK(out.sizes() == input.sizes(),
+              "static_scaled_int8_quant: out must match input shape");
   TORCH_CHECK(scale.numel() == 1);
   TORCH_CHECK(!azp.has_value() || azp->numel() == 1);
 
@@ -474,6 +476,12 @@ void dynamic_scaled_int8_quant(
   TORCH_CHECK(out.is_contiguous());
   TORCH_CHECK_EQ(input.dim(), 2);
   TORCH_CHECK_EQ(input.stride(1), 1);
+  TORCH_CHECK(out.sizes() == input.sizes(),
+              "dynamic_scaled_int8_quant: out must match input shape");
+  TORCH_CHECK(scale.numel() == input.size(0),
+              "dynamic_scaled_int8_quant: scale must have one entry per token");
+  TORCH_CHECK(!azp.has_value() || azp->numel() == input.size(0),
+              "dynamic_scaled_int8_quant: azp must have one entry per token");
 
   const int64_t hidden_size = input.size(1);
   const int64_t num_tokens = input.size(0);

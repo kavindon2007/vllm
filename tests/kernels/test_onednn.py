@@ -213,3 +213,27 @@ def test_onednn_gemm(
             use_stride=use_stride,
             dtype=dtype,
         )
+
+
+@pytest.mark.parametrize(
+    "op_name,scale_shape",
+    [("static_scaled_int8_quant", (1,)), ("dynamic_scaled_int8_quant", (2, 1))],
+)
+def test_int8_quant_rejects_undersized_out(op_name: str, scale_shape: tuple[int, ...]):
+    """The kernels write num_tokens x hidden_size, so a smaller out overruns."""
+    x = torch.rand(2, 16, dtype=torch.bfloat16)
+    out = torch.empty(0, 16, dtype=torch.int8)
+    scale = torch.ones(scale_shape, dtype=torch.float32)
+
+    with pytest.raises(RuntimeError, match="out must match input shape"):
+        getattr(torch.ops._C, op_name)(out, x, scale, None)
+
+
+def test_dynamic_scaled_int8_quant_rejects_undersized_scale():
+    """The dynamic kernel writes one scale per token."""
+    x = torch.rand(2, 16, dtype=torch.bfloat16)
+    out = torch.empty_like(x, dtype=torch.int8)
+    scale = torch.empty((1, 1), dtype=torch.float32)
+
+    with pytest.raises(RuntimeError, match="scale must have one entry per token"):
+        torch.ops._C.dynamic_scaled_int8_quant(out, x, scale, None)

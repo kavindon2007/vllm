@@ -688,6 +688,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> convert_int4_weight_packed_with_c
   int64_t N = weight.size(0);
   int64_t K = weight.size(1);
   int64_t G = scales.size(1);
+  TORCH_CHECK(G > 0, "DA8W4 CPU: scales must have at least one quantization group");
   int64_t group_size = K / G;
   int64_t _block_k = get_4bit_block_k_size(group_size);
   constexpr int block_n = block_size_n();
@@ -870,6 +871,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> convert_weight_packed_scale_zp(
     int64_t E = _qweight.size(0);
     int64_t K = _qweight.size(2);
     int64_t G = _scales.size(2);
+    TORCH_CHECK(G > 0, "convert_weight_packed_scale_zp: scales must have at least one quantization group");
     int64_t group_size = K / G;
     int64_t _block_k = get_4bit_block_k_size(group_size);
     int64_t block_n = block_size_n();

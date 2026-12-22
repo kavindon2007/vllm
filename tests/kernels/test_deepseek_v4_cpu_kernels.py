@@ -639,6 +639,63 @@ def test_compress_norm_rope_store_indexer_cpu_matches_eager(
     )
 
 
+@pytest.mark.parametrize(
+    "store_fn,head_dim,make_cache",
+    [
+        (compress_norm_rope_store_cpu, HEAD_DIM, _make_cache),
+        (compress_norm_rope_store_indexer_cpu, INDEXER_HEAD_DIM, _make_indexer_cache),
+    ],
+)
+def test_compress_norm_rope_store_cpu_rejects_zero_compress_ratio(
+    store_fn, head_dim, make_cache
+):
+    """compress_ratio is a per-token modulus, so 0 divides by zero."""
+    block_size = 16
+    num_tokens = 4
+    (
+        state_cache,
+        gather_slots,
+        positions,
+        kv_slot_mapping,
+        rms_norm_weight,
+        cos_sin_cache,
+        _,
+    ) = _make_compress_inputs(num_tokens, 4, False, head_dim=head_dim)
+    kv_cache = make_cache((num_tokens + block_size - 1) // block_size + 1, block_size)
+
+    with pytest.raises(RuntimeError, match="compress_ratio must be positive"):
+        store_fn(
+            state_cache,
+            gather_slots,
+            positions,
+            kv_slot_mapping,
+            rms_norm_weight,
+            1e-6,
+            cos_sin_cache,
+            kv_cache,
+            block_size,
+            0,
+        )
+
+
+def test_save_partial_states_cpu_rejects_empty_ape():
+    """The ape row count is the compress_ratio modulus: 0 rows divides by zero."""
+    num_tokens = 4
+    block_size = 4
+    state_width = 512
+    num_blocks = (num_tokens + 4 + block_size - 1) // block_size + 1
+
+    kv = torch.randn(num_tokens, state_width, dtype=torch.float32)
+    score = torch.randn(num_tokens, state_width, dtype=torch.float32)
+    ape = torch.empty(0, state_width, dtype=torch.float32)
+    positions = torch.randint(0, 4096, (num_tokens,), dtype=torch.int64)
+    state_cache = _make_padded_block_cache(num_blocks, block_size, 2 * state_width, 0)
+    slot_mapping = torch.arange(num_tokens, dtype=torch.int64)
+
+    with pytest.raises(RuntimeError, match="ape must have at least one row"):
+        save_partial_states_cpu(kv, score, ape, positions, state_cache, slot_mapping)
+
+
 # ---------------------------------------------------------------------------
 # flash_mla_with_kvcache_cpu (flash_mla.cpp): fused sparse MQA decode attn
 # ---------------------------------------------------------------------------
